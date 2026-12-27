@@ -9,6 +9,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Scissors,
+  Sparkles,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -94,12 +96,15 @@ export default function Navbar({
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background">
       <div className="mx-auto flex h-[66px] w-full max-w-[1440px] items-center justify-between px-5 sm:px-8">
         {/* Logo */}
-        <Link
-          href="/"
-          aria-label="SalonBook home"
-          className="font-heading text-[24px] leading-none font-bold tracking-[-0.02em] text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[25px]"
-        >
-          SalonBook
+        <Link href="/" className="group flex items-center gap-2.5">
+          <Scissors
+            className="size-8 text-[#795638] transition-transform duration-300 group-hover:rotate-[-15deg]"
+            strokeWidth={1.8}
+          />
+
+          <span className="font-heading text-[25px] font-bold tracking-tight text-[#493522]">
+            Salon<span className="text-[#A77B50]">Book</span>
+          </span>
         </Link>
 
         {/* Desktop and tablet navigation */}
@@ -211,12 +216,17 @@ export default function Navbar({
                   Menu
                 </p>
 
-                <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+                <nav
+                  aria-label="Mobile navigation"
+                  className="flex flex-col gap-1"
+                >
                   {links.map((link) => (
                     <Link
                       key={link.href}
                       href={link.href}
-                      aria-current={isActive(pathname, link.href) ? "page" : undefined}
+                      aria-current={
+                        isActive(pathname, link.href) ? "page" : undefined
+                      }
                       onClick={() => setMenuOpen(false)}
                       className={
                         isActive(pathname, link.href)
