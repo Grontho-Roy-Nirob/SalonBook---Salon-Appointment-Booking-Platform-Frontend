@@ -130,3 +130,28 @@
     @apply font-sans;
   }
 }
+
+/* Sonner toasts — SalonBook cream, beige, warm brown and soft green */
+[data-sonner-toaster][data-sonner-theme='light'] [data-sonner-toast][data-styled='true'] {
+  padding: 12px 14px;
+  gap: 12px;
+  background: #fffdf9;
+  border: 1px solid #e6dac6;
+  border-radius: 16px;
+  color: #3a2f26;
+  box-shadow: 0 12px 32px rgba(90, 66, 42, 0.12);
+}
+
+[data-sonner-toaster][data-sonner-theme='light'] [data-sonner-toast][data-styled='true'] [data-icon] {
+  height: auto;
+  width: auto;
+  margin: 0;
+}
+
+[data-sonner-toaster][data-sonner-theme='light'] [data-sonner-toast][data-styled='true'] [data-title] {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: #3a2f26;
+}
