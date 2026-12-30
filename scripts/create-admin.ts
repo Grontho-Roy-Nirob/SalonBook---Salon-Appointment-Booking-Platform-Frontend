@@ -1,0 +1,51 @@
+import { auth } from "@/lib/auth";
+import { MongoClient } from "mongodb";
+
+async function createAdmin() {
+  const client = new MongoClient(process.env.MONGODB_URI!);
+
+  try {
+    await client.connect();
+
+    const db = client.db(process.env.MONGODB_DB);
+    const usersCollection = db.collection("user");
+
+    const name = process.env.ADMIN_NAME!;
+    const email = process.env.ADMIN_EMAIL!;
+    const password = process.env.ADMIN_PASSWORD!;
+
+    const existingUser = await usersCollection.findOne({ email });
+
+    if (existingUser) {
+      console.log("Admin email already exists.");
+      return;
+    }
+
+    const result = await auth.api.signUpEmail({
+      body: { name, email, password },
+    });
+
+    if (!result?.user) {
+      throw new Error("Admin creation failed.");
+    }
+
+    await usersCollection.updateOne(
+      { email },
+      {
+        $set: {
+          role: "admin",
+          isBlocked: false,
+        },
+      }
+    );
+
+    console.log("Admin created successfully!");
+  } catch (error) {
+    console.error("Admin creation failed:", error);
+    process.exitCode = 1;
+  } finally {
+    await client.close();
+  }
+}
+
+createAdmin();
