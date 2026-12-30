@@ -16,11 +16,15 @@ const ALLOWED_TYPES = [
   "image/webp",
   "image/gif",
 ];
-
 const PENDING_IMAGE_COOKIE = "sb_pending_image";
 const REDIRECT_PATH = "/sign-in?registered=1";
 
-type FieldErrors = Partial<Record<"fullName" | "email" | "password" | "image", string>>;
+type FieldErrors = {
+  fullName?: string;
+  email?: string;
+  password?: string;
+  image?: string;
+};
 
 export default function SignUpForm() {
   const router = useRouter();
@@ -33,7 +37,7 @@ export default function SignUpForm() {
   const [imageUrl, setImageUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
 
-  // Loading and field-level errors
+  // Loading and field-level error messages
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -42,18 +46,21 @@ export default function SignUpForm() {
   const busy = uploading || submitting || googleLoading;
 
   function clearError(field: keyof FieldErrors) {
-    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
-  // Clear any leftover image choice from an earlier Google attempt.
+  // Clear any leftover image choice from an earlier Google attempt
   useEffect(() => {
     document.cookie = `${PENDING_IMAGE_COOKIE}=; max-age=0; path=/`;
   }, []);
 
-  // 1. Client-side validation — errors belong to their own fields.
+  // Check all fields before sending the registration request
   function validate(): FieldErrors {
     const errors: FieldErrors = {};
-    if (!fullName.trim()) errors.fullName = "Please enter your full name.";
+
+    if (!fullName.trim()) {
+      errors.fullName = "Please enter your full name.";
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errors.email = "Please enter a valid email address.";
     }
@@ -71,6 +78,7 @@ export default function SignUpForm() {
     ) {
       errors.image = "Please enter a valid image URL starting with http:// or https://.";
     }
+
     return errors;
   }
 
@@ -84,16 +92,16 @@ export default function SignUpForm() {
     }
     if (!ALLOWED_TYPES.includes(selected.type)) {
       setFile(null);
-      setFieldErrors((prev) => ({
-        ...prev,
+      setFieldErrors((previous) => ({
+        ...previous,
         image: "Only JPG, PNG, WEBP, and GIF images are allowed.",
       }));
       return;
     }
     if (selected.size > MAX_FILE_SIZE) {
       setFile(null);
-      setFieldErrors((prev) => ({
-        ...prev,
+      setFieldErrors((previous) => ({
+        ...previous,
         image: "Image must be smaller than 5 MB.",
       }));
       return;
@@ -102,7 +110,7 @@ export default function SignUpForm() {
     setFile(selected);
   }
 
-  // 2. Upload the chosen file through our server route (keeps the ImgBB key private)
+  // Upload the chosen file through our server route (keeps the ImgBB key private)
   async function uploadSelectedFile(): Promise<string | null> {
     if (!file) return null;
 
@@ -111,6 +119,7 @@ export default function SignUpForm() {
 
     setUploading(true);
     const loadingToast = toast.loading("Uploading image...");
+
     try {
       const response = await fetch("/api/upload-image", {
         method: "POST",
@@ -121,12 +130,13 @@ export default function SignUpForm() {
       if (!response.ok || !data?.url) {
         const message = data?.error || "Image upload failed. Please try again.";
         if (/only jpg|smaller than 5 mb|invalid|file type|size/i.test(message)) {
-          setFieldErrors((prev) => ({ ...prev, image: message }));
+          setFieldErrors((previous) => ({ ...previous, image: message }));
         } else {
           toast.error(message);
         }
         return null;
       }
+
       return data.url as string;
     } catch {
       toast.error("Image upload failed. Please check your connection and try again.");
@@ -137,14 +147,7 @@ export default function SignUpForm() {
     }
   }
 
-  async function getChosenImageUrl(): Promise<string | null> {
-    if (imageMode === "url") {
-      return imageUrl.trim() || null;
-    }
-    return uploadSelectedFile();
-  }
-
-  // 3. Email and password registration
+  // Email and password registration
   async function handleEmailSignUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
@@ -156,10 +159,16 @@ export default function SignUpForm() {
     }
 
     setSubmitting(true);
+
     try {
-      const image = await getChosenImageUrl();
-      if (image === null && (imageMode === "upload" ? file : imageUrl.trim())) {
-        return; // getChosenImageUrl already showed the error
+      const image =
+        imageMode === "url" ? imageUrl.trim() || null : await uploadSelectedFile();
+      const chosenSomething =
+        imageMode === "url" ? Boolean(imageUrl.trim()) : Boolean(file);
+
+      // Stop if an image was chosen but could not be uploaded
+      if (image === null && chosenSomething) {
+        return;
       }
 
       const { error } = await authClient.signUp.email({
@@ -171,20 +180,23 @@ export default function SignUpForm() {
 
       if (error) {
         const message = error.message || "Sign up failed. Please try again.";
-        if (
+        const isExistingUser =
           error.code === "USER_ALREADY_EXISTS" ||
           error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" ||
-          /already exists|already registered/i.test(message)
-        ) {
+          /already exists|already registered/i.test(message);
+        const isInvalidEmail =
+          error.code === "INVALID_EMAIL" || /invalid email/i.test(message);
+        const isPasswordProblem =
+          error.code === "PASSWORD_TOO_SHORT" ||
+          /password.*(short|long)|too short|too long/i.test(message);
+
+        if (isExistingUser) {
           setFieldErrors({
             email: "This email is already registered. Please sign in instead.",
           });
-        } else if (error.code === "INVALID_EMAIL" || /invalid email/i.test(message)) {
+        } else if (isInvalidEmail) {
           setFieldErrors({ email: message });
-        } else if (
-          error.code === "PASSWORD_TOO_SHORT" ||
-          /password.*(short|long)|too short|too long/i.test(message)
-        ) {
+        } else if (isPasswordProblem) {
           setFieldErrors({ password: message });
         } else {
           toast.error(message);
@@ -200,14 +212,20 @@ export default function SignUpForm() {
     }
   }
 
-  // 4. Google registration / sign-in, carrying the chosen image across the redirect
+  // Google registration, carrying the chosen image across the redirect
   async function handleGoogleSignUp() {
     setFieldErrors({});
     setGoogleLoading(true);
+
     try {
-      const image = await getChosenImageUrl();
-      if (image === null && (imageMode === "upload" ? file : imageUrl.trim())) {
-        return; // getChosenImageUrl already showed the error
+      const image =
+        imageMode === "url" ? imageUrl.trim() || null : await uploadSelectedFile();
+      const chosenSomething =
+        imageMode === "url" ? Boolean(imageUrl.trim()) : Boolean(file);
+
+      // Stop if an image was chosen but could not be uploaded
+      if (image === null && chosenSomething) {
+        return;
       }
 
       if (image) {
@@ -231,8 +249,7 @@ export default function SignUpForm() {
     }
   }
 
-  const inputClass =
-    "h-11 rounded-[12px] border-border bg-background px-4 text-[14px] text-foreground md:text-[14px] placeholder:text-muted-foreground";
+  const inputClass = "h-11 rounded-[12px] border-border bg-background px-4 text-[14px] text-foreground md:text-[14px] placeholder:text-muted-foreground";
   const errorClass = "mt-1.5 text-[12px] text-destructive";
 
   return (

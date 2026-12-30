@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Hand } from "lucide-react";
@@ -10,71 +10,85 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 
-type FieldErrors = Partial<Record<"email" | "password", string>>;
-
-function getDashboardPath(role?: string | null) {
-  return role === "admin" ? "/dashboard/admin" : "/dashboard/customer";
-}
+type FieldErrors = {
+  email?: string;
+  password?: string;
+};
 
 export default function SignInForm() {
   const router = useRouter();
+
+  // Form fields
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  // Loading and field-level error messages
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const noticeShown = useRef(false);
 
-  function clearError(field: keyof FieldErrors) {
-    setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
-  }
-
+  // Show a one-time message after registration redirects back to the sign-in page
   useEffect(() => {
-    if (noticeShown.current) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.has("registered")) {
-      noticeShown.current = true;
+    const wasRegistered = params.has("registered");
+    const hadError = params.has("error");
+
+    // Clear the URL first so the message is only shown once
+    if (wasRegistered || hadError) {
       window.history.replaceState({}, "", "/sign-in");
+    }
+
+    if (wasRegistered) {
       toast.success("Account created successfully! Please sign in.");
-    } else if (params.has("error")) {
-      noticeShown.current = true;
-      window.history.replaceState({}, "", "/sign-in");
+    } else if (hadError) {
       toast.error("Google authentication failed. Please try again.");
     }
   }, []);
 
+  function clearError(field: keyof FieldErrors) {
+    setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
+  }
+
+  // Email and password sign in
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
 
     const errors: FieldErrors = {};
-    if (!email.trim()) errors.email = "Please enter your email.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!email.trim()) {
+      errors.email = "Please enter your email.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errors.email = "Please enter a valid email address.";
     }
-    if (!password) errors.password = "Please enter your password.";
+    if (!password) {
+      errors.password = "Please enter your password.";
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
     }
 
     setSubmitting(true);
+
     try {
       const { error } = await authClient.signIn.email({
         email: email.trim(),
         password,
       });
+
       if (error) {
         const message = error.message || "Invalid email or password.";
-        if (
+        const isWrongPassword =
           error.code === "INVALID_EMAIL_OR_PASSWORD" ||
           error.code === "INVALID_PASSWORD" ||
-          /invalid email or password|invalid password|incorrect password/i.test(message)
-        ) {
-          setFieldErrors({ password: "Invalid email or password. Please try again." });
-        } else if (
+          /invalid email or password|invalid password|incorrect password/i.test(message);
+        const isNotVerified =
           error.code === "EMAIL_NOT_VERIFIED" ||
-          /not verified|verify your email/i.test(message)
-        ) {
+          /not verified|verify your email/i.test(message);
+
+        if (isWrongPassword) {
+          setFieldErrors({ password: "Invalid email or password. Please try again." });
+        } else if (isNotVerified) {
           setFieldErrors({ email: "Please verify your email before signing in." });
         } else {
           toast.error(message);
@@ -82,6 +96,7 @@ export default function SignInForm() {
         return;
       }
 
+      // Check the user's role so we can open the right dashboard
       const { data: session, error: sessionError } = await authClient.getSession();
       if (sessionError || !session?.user) {
         toast.error("Could not load your session. Please sign in again.");
@@ -95,7 +110,9 @@ export default function SignInForm() {
           </span>
         ),
       });
-      router.push(getDashboardPath((session.user as { role?: string }).role));
+
+      const userRole = (session.user as { role?: string }).role;
+      router.push(userRole === "admin" ? "/dashboard/admin" : "/dashboard/customer");
     } catch {
       toast.error("Something went wrong. Please check your connection and try again.");
     } finally {
@@ -103,8 +120,7 @@ export default function SignInForm() {
     }
   }
 
-  const inputClass =
-    "h-11 rounded-[12px] border-border bg-background px-4 text-[14px] text-foreground md:text-[14px] placeholder:text-muted-foreground";
+  const inputClass = "h-11 rounded-[12px] border-border bg-background px-4 text-[14px] text-foreground md:text-[14px] placeholder:text-muted-foreground";
   const errorClass = "mt-1.5 text-[12px] text-destructive";
 
   return (
