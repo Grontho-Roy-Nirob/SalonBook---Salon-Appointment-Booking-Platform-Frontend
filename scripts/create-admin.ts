@@ -14,6 +14,9 @@ async function createAdmin() {
     const email = process.env.ADMIN_EMAIL!;
     const password = process.env.ADMIN_PASSWORD!;
 
+    const image =
+      "https://i.ibb.co/39nPtsX1/a-man-in-a-tan-shirt-posing-for-the-camera-free-photo.jpg";
+
     const existingUser = await usersCollection.findOne({ email });
 
     if (existingUser) {
@@ -22,7 +25,12 @@ async function createAdmin() {
     }
 
     const result = await auth.api.signUpEmail({
-      body: { name, email, password },
+      body: {
+        name,
+        email,
+        password,
+        image,
+      },
     });
 
     if (!result?.user) {
@@ -35,6 +43,7 @@ async function createAdmin() {
         $set: {
           role: "admin",
           isBlocked: false,
+          image,
         },
       }
     );

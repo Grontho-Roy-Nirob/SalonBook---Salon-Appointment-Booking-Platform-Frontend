@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Hand } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -87,7 +88,13 @@ export default function SignInForm() {
         return;
       }
 
-      toast.success("Welcome back! You have signed in successfully.");
+      toast.success("Welcome back! You have signed in successfully.", {
+        icon: (
+          <span className="flex size-9 items-center justify-center rounded-xl bg-[#F3EBDD] text-[#7A5C3E]">
+            <Hand className="size-4" strokeWidth={2.5} />
+          </span>
+        ),
+      });
       router.push(getDashboardPath((session.user as { role?: string }).role));
     } catch {
       toast.error("Something went wrong. Please check your connection and try again.");

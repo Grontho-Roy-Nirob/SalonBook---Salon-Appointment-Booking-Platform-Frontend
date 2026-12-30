@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { Geist_Mono, Playfair_Display, Poppins } from "next/font/google";
-import { Check, LoaderCircle, X } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { Toaster } from "sonner";
 import "./globals.css";
-import Navbar from "@/components/shared/Navbar";
-import Footer from "@/components/shared/Footer";
+import SiteChrome from "@/components/shared/SiteChrome";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -38,11 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${poppins.variable} ${playfairDisplay.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background font-sans text-foreground">
-        <Navbar />
-        {children}
-        <Footer />
+        <SiteChrome>{children}</SiteChrome>
         <Toaster
-          position="top-right"
+          position="bottom-right"
           theme="light"
           duration={4000}
           offset={20}
@@ -60,13 +57,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }
           icons={{
             success: (
-              <span className="flex size-9 items-center justify-center rounded-xl bg-[#E7F0E4] text-[#4E7A56]">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-[#F3EBDD] text-[#7A5C3E]">
                 <Check className="size-4" strokeWidth={2.5} />
               </span>
             ),
             error: (
               <span className="flex size-9 items-center justify-center rounded-xl bg-[#F8E7E1] text-[#A15442]">
-                <X className="size-4" strokeWidth={2.5} />
+                <CircleAlert className="size-4" strokeWidth={2.5} />
               </span>
             ),
             loading: (
