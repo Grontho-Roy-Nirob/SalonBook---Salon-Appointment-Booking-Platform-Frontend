@@ -3,7 +3,12 @@
 import SidebarShell, { type SidebarLink } from "./SidebarShell";
 
 const links: SidebarLink[] = [
-  { label: "Overview", href: "/dashboard/customer", exact: true },
+  {
+    label: "Overview",
+    href: "/dashboard/customer",
+    exact: true,
+    noActiveBackground: true,
+  },
   { label: "My Appointments", href: "/dashboard/customer/appointments" },
   { label: "My Profile", href: "/dashboard/customer/profile" },
 ];

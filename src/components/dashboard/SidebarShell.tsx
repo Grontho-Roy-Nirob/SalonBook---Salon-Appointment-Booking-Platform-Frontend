@@ -23,6 +23,7 @@ export type SidebarLink = {
   href: string;
   exact?: boolean;
   extraActivePrefixes?: string[];
+  noActiveBackground?: boolean;
 };
 
 type SidebarShellProps = {
@@ -32,6 +33,59 @@ type SidebarShellProps = {
   roleLabel: "Customer" | "Admin";
   onSignOut?: () => void;
 };
+
+// Shared classes for both desktop and mobile sidebar links
+const itemClass =
+  "relative flex h-11 items-center rounded-[12px] px-4 text-[14px] transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const indicatorClass =
+  "pointer-events-none absolute left-1.5 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#A77B50] transition-all duration-200 ease-out";
+
+function getLinkClass(
+  isActive: boolean,
+  isHovered: boolean,
+  noActiveBackground = false,
+) {
+  const textClass = isActive
+    ? "font-semibold text-[#3A2F26]"
+    : `font-medium ${isHovered ? "text-[#3A2F26]" : "text-[#6F5F51]"}`;
+
+  let backgroundClass = "bg-transparent";
+  if (isActive && !noActiveBackground) {
+    backgroundClass = "bg-[#F3EBDD]";
+  } else if (isHovered) {
+    // Subtle warm beige surface with a soft inset border on hover
+    backgroundClass = "bg-[#F8F4EE] shadow-[inset_0_0_0_1px_#E6DAC6]";
+  }
+
+  return `${itemClass} ${backgroundClass} ${textClass}`;
+}
+
+function getIndicatorClass(show?: boolean) {
+  return `${indicatorClass} ${show ? "scale-y-100 opacity-100" : "scale-y-50 opacity-0"}`;
+}
+
+function getActiveHref(pathname: string, links: SidebarLink[]) {
+  const current = pathname.replace(/\/+$/, "") || "/";
+
+  const matches = links.filter((link) => {
+    if (link.exact) return current === link.href;
+
+    const prefixes = [link.href, ...(link.extraActivePrefixes ?? [])].map(
+      (prefix) => prefix.replace(/\/+$/, ""),
+    );
+
+    return prefixes.some(
+      (prefix) => current === prefix || current.startsWith(`${prefix}/`),
+    );
+  });
+
+  // An exact match wins; otherwise use the most specific (longest) match.
+  const exact = matches.find((link) => current === link.href);
+  const active =
+    exact ?? matches.sort((a, b) => b.href.length - a.href.length)[0];
+
+  return active?.href;
+}
 
 export default function SidebarShell({
   links,
@@ -44,6 +98,10 @@ export default function SidebarShell({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [hoveredHref, setHoveredHref] = useState<string | null>(null);
+
+  // Only one link is active at a time, based on the current pathname.
+  const activeHref = getActiveHref(pathname, links);
 
   // First letter of the name, shown when there is no profile image
   const initial = userName.trim().charAt(0).toUpperCase() || "U";
@@ -104,30 +162,29 @@ export default function SidebarShell({
         <div className="mt-8">
           <nav aria-label={`${roleLabel} dashboard`} className="flex flex-col gap-1.5">
             {links.map((link) => {
-              let isActive = false;
-
-              if (link.exact) {
-                isActive = pathname === link.href;
-              } else if (
-                link.extraActivePrefixes?.some((prefix) => pathname.startsWith(prefix))
-              ) {
-                isActive = true;
-              } else {
-                isActive =
-                  pathname === link.href || pathname.startsWith(`${link.href}/`);
-              }
+              const isActive = link.href === activeHref;
+              const isHovered = hoveredHref === link.href;
+              const showIndicator =
+                isHovered && (!isActive || link.noActiveBackground);
 
               return (
                 <Link
                   key={link.label}
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`flex h-11 items-center rounded-[12px] px-4 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    isActive
-                      ? "bg-[#F3EBDD] font-semibold text-[#3A2F26]"
-                      : "font-medium text-[#6F5F51] hover:bg-[#F8F4EE] hover:text-[#3A2F26]"
-                  }`}
+                  onMouseEnter={() => setHoveredHref(link.href)}
+                  onMouseLeave={() => setHoveredHref(null)}
+                  onClick={() => setHoveredHref(null)}
+                  className={getLinkClass(
+                    isActive,
+                    isHovered,
+                    link.noActiveBackground,
+                  )}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={getIndicatorClass(showIndicator)}
+                  />
                   {link.label}
                 </Link>
               );
@@ -176,7 +233,13 @@ export default function SidebarShell({
           </div>
         </div>
 
-        <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet
+          open={open}
+          onOpenChange={(nextOpen) => {
+            setOpen(nextOpen);
+            if (!nextOpen) setHoveredHref(null);
+          }}
+        >
           <SheetTrigger
             aria-label="Open navigation menu"
             className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-[#3A2F26] transition-colors hover:bg-[#F8F4EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -210,33 +273,32 @@ export default function SidebarShell({
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
               <nav aria-label={`${roleLabel} dashboard`} className="flex flex-col gap-1.5">
                 {links.map((link) => {
-                  let isActive = false;
-
-                  if (link.exact) {
-                    isActive = pathname === link.href;
-                  } else if (
-                    link.extraActivePrefixes?.some((prefix) =>
-                      pathname.startsWith(prefix),
-                    )
-                  ) {
-                    isActive = true;
-                  } else {
-                    isActive =
-                      pathname === link.href || pathname.startsWith(`${link.href}/`);
-                  }
+                  const isActive = link.href === activeHref;
+                  const isHovered = hoveredHref === link.href;
+                  const showIndicator =
+                    isHovered && (!isActive || link.noActiveBackground);
 
                   return (
                     <Link
                       key={link.label}
                       href={link.href}
                       aria-current={isActive ? "page" : undefined}
-                      onClick={() => setOpen(false)}
-                      className={`flex h-11 items-center rounded-[12px] px-4 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        isActive
-                          ? "bg-[#F3EBDD] font-semibold text-[#3A2F26]"
-                          : "font-medium text-[#6F5F51] hover:bg-[#F8F4EE] hover:text-[#3A2F26]"
-                      }`}
+                      onMouseEnter={() => setHoveredHref(link.href)}
+                      onMouseLeave={() => setHoveredHref(null)}
+                      onClick={() => {
+                        setHoveredHref(null);
+                        setOpen(false);
+                      }}
+                      className={getLinkClass(
+                        isActive,
+                        isHovered,
+                        link.noActiveBackground,
+                      )}
                     >
+                      <span
+                        aria-hidden="true"
+                        className={getIndicatorClass(showIndicator)}
+                      />
                       {link.label}
                     </Link>
                   );
