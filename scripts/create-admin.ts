@@ -13,6 +13,7 @@ async function createAdmin() {
     const name = process.env.ADMIN_NAME!;
     const email = process.env.ADMIN_EMAIL!;
     const password = process.env.ADMIN_PASSWORD!;
+    const phone = process.env.ADMIN_PHONE?.trim() ?? "";
 
     const image =
       "https://i.ibb.co/39nPtsX1/a-man-in-a-tan-shirt-posing-for-the-camera-free-photo.jpg";
@@ -20,7 +21,12 @@ async function createAdmin() {
     const existingUser = await usersCollection.findOne({ email });
 
     if (existingUser) {
-      console.log("Admin email already exists.");
+      if (phone) {
+        await usersCollection.updateOne({ email }, { $set: { phone } });
+        console.log("Admin email already exists. Phone number updated.");
+      } else {
+        console.log("Admin email already exists.");
+      }
       return;
     }
 
@@ -44,6 +50,7 @@ async function createAdmin() {
           role: "admin",
           isBlocked: false,
           image,
+          phone,
         },
       }
     );

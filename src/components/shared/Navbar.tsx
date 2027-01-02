@@ -10,7 +10,6 @@ import {
   LogOut,
   Menu,
   Scissors,
-  Sparkles,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -29,14 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-// Simple props. Pass these from your auth state later.
-type NavbarProps = {
-  isLoggedIn?: boolean;
-  userName?: string;
-  userRole?: "customer" | "admin";
-  onLogout?: () => void;
-};
+import type { NavbarProps, UserRole } from "@/types/user";
 
 // Links everyone can see.
 const publicLinks = [
@@ -45,7 +37,7 @@ const publicLinks = [
 ];
 
 // The Dashboard link changes depending on the user's role.
-function getDashboardPath(role: "customer" | "admin") {
+function getDashboardPath(role: UserRole) {
   if (role === "admin") return "/dashboard/admin";
   return "/dashboard/customer";
 }

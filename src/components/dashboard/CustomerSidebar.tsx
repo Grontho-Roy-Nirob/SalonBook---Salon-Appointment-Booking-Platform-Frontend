@@ -1,6 +1,7 @@
 "use client";
 
-import SidebarShell, { type SidebarLink } from "./SidebarShell";
+import type { CustomerSidebarProps, SidebarLink } from "@/types/user";
+import SidebarShell from "./SidebarShell";
 
 const links: SidebarLink[] = [
   {
@@ -12,12 +13,6 @@ const links: SidebarLink[] = [
   { label: "My Appointments", href: "/dashboard/customer/appointments" },
   { label: "My Profile", href: "/dashboard/customer/profile" },
 ];
-
-type CustomerSidebarProps = {
-  userName?: string;
-  userImage?: string | null;
-  onSignOut?: () => void;
-};
 
 export default function CustomerSidebar({
   userName,

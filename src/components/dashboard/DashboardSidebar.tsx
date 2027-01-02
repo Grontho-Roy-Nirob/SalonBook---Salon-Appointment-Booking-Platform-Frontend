@@ -1,34 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
 import { authClient } from "@/lib/auth-client";
+import type {
+  DashboardSidebarProps,
+  SessionUserSummary,
+} from "@/types/user";
 import AdminSidebar from "./AdminSidebar";
 import CustomerSidebar from "./CustomerSidebar";
-
-type DashboardSidebarProps = {
-  role?: "customer" | "admin";
-  userName?: string;
-  onSignOut?: () => void;
-};
 
 export default function DashboardSidebar({
   role = "customer",
   userName,
   onSignOut,
 }: DashboardSidebarProps) {
-  const [sessionUser, setSessionUser] = useState<{
-    name?: string;
-    image?: string | null;
-  } | null>(null);
+  const [sessionUser, setSessionUser] = useState<SessionUserSummary | null>(
+    null,
+  );
 
   useEffect(() => {
     let active = true;
-    authClient.getSession().then(({ data }) => {
+
+    async function loadSessionUser() {
+      const { data } = await authClient.getSession();
       if (active && data?.user) {
         setSessionUser({ name: data.user.name, image: data.user.image });
       }
-    });
+    }
+
+    loadSessionUser();
     return () => {
       active = false;
     };
@@ -46,6 +46,7 @@ export default function DashboardSidebar({
       />
     );
   }
+
   return (
     <CustomerSidebar
       userName={displayName}

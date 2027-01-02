@@ -1,6 +1,7 @@
 "use client";
 
-import SidebarShell, { type SidebarLink } from "./SidebarShell";
+import type { AdminSidebarProps, SidebarLink } from "@/types/user";
+import SidebarShell from "./SidebarShell";
 
 const links: SidebarLink[] = [
   {
@@ -23,12 +24,6 @@ const links: SidebarLink[] = [
   { label: "Transactions", href: "/dashboard/admin/transactions" },
   { label: "My Profile", href: "/dashboard/admin/profile" },
 ];
-
-type AdminSidebarProps = {
-  userName?: string;
-  userImage?: string | null;
-  onSignOut?: () => void;
-};
 
 export default function AdminSidebar({
   userName,

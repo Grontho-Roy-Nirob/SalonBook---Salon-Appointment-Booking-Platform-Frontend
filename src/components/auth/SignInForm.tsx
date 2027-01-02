@@ -9,11 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-
-type FieldErrors = {
-  email?: string;
-  password?: string;
-};
+import type { SignInFieldErrors } from "@/types/user";
 
 export default function SignInForm() {
   const router = useRouter();
@@ -24,27 +20,27 @@ export default function SignInForm() {
 
   // Loading and field-level error messages
   const [submitting, setSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<SignInFieldErrors>({});
 
   // Show a one-time message after registration redirects back to the sign-in page
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const wasRegistered = params.has("registered");
-    const hadError = params.has("error");
+    const registered = params.has("registered");
+    const failed = params.has("error");
 
     // Clear the URL first so the message is only shown once
-    if (wasRegistered || hadError) {
+    if (registered || failed) {
       window.history.replaceState({}, "", "/sign-in");
     }
 
-    if (wasRegistered) {
+    if (registered) {
       toast.success("Account created successfully! Please sign in.");
-    } else if (hadError) {
+    } else if (failed) {
       toast.error("Google authentication failed. Please try again.");
     }
   }, []);
 
-  function clearError(field: keyof FieldErrors) {
+  function clearError(field: keyof SignInFieldErrors) {
     setFieldErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
@@ -53,21 +49,7 @@ export default function SignInForm() {
     event.preventDefault();
     setFieldErrors({});
 
-    const errors: FieldErrors = {};
-    if (!email.trim()) {
-      errors.email = "Please enter your email.";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errors.email = "Please enter a valid email address.";
-    }
-    if (!password) {
-      errors.password = "Please enter your password.";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
-
+    // Required and email-format checks are handled by the browser (HTML validation)
     setSubmitting(true);
 
     try {
@@ -76,20 +58,29 @@ export default function SignInForm() {
         password,
       });
 
+      // Show a helpful message under the right field for common sign-in errors
       if (error) {
         const message = error.message || "Invalid email or password.";
-        const isWrongPassword =
+        const lowerMessage = message.toLowerCase();
+
+        if (
           error.code === "INVALID_EMAIL_OR_PASSWORD" ||
           error.code === "INVALID_PASSWORD" ||
-          /invalid email or password|invalid password|incorrect password/i.test(message);
-        const isNotVerified =
+          lowerMessage.includes("invalid email or password") ||
+          lowerMessage.includes("invalid password") ||
+          lowerMessage.includes("incorrect password")
+        ) {
+          setFieldErrors({
+            password: "Invalid email or password. Please try again.",
+          });
+        } else if (
           error.code === "EMAIL_NOT_VERIFIED" ||
-          /not verified|verify your email/i.test(message);
-
-        if (isWrongPassword) {
-          setFieldErrors({ password: "Invalid email or password. Please try again." });
-        } else if (isNotVerified) {
-          setFieldErrors({ email: "Please verify your email before signing in." });
+          lowerMessage.includes("not verified") ||
+          lowerMessage.includes("verify your email")
+        ) {
+          setFieldErrors({
+            email: "Please verify your email before signing in.",
+          });
         } else {
           toast.error(message);
         }
@@ -97,7 +88,9 @@ export default function SignInForm() {
       }
 
       // Check the user's role so we can open the right dashboard
-      const { data: session, error: sessionError } = await authClient.getSession();
+      const { data: session, error: sessionError } =
+        await authClient.getSession();
+
       if (sessionError || !session?.user) {
         toast.error("Could not load your session. Please sign in again.");
         return;
@@ -111,10 +104,15 @@ export default function SignInForm() {
         ),
       });
 
-      const userRole = (session.user as { role?: string }).role;
-      router.push(userRole === "admin" ? "/dashboard/admin" : "/dashboard/customer");
+      const destination =
+        session.user.role === "admin"
+          ? "/dashboard/admin"
+          : "/dashboard/customer";
+      router.push(destination);
     } catch {
-      toast.error("Something went wrong. Please check your connection and try again.");
+      toast.error(
+        "Something went wrong. Please check your connection and try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +131,7 @@ export default function SignInForm() {
           Sign in to manage your appointments.
         </p>
 
-        <form onSubmit={handleSignIn} className="mt-7 space-y-4" noValidate>
+        <form onSubmit={handleSignIn} className="mt-7 space-y-4">
           <div>
             <label htmlFor="email" className="block text-[14px] font-semibold text-foreground">
               Email
@@ -144,6 +142,7 @@ export default function SignInForm() {
               autoComplete="email"
               placeholder="you@example.com"
               value={email}
+              required
               onChange={(event) => {
                 setEmail(event.target.value);
                 clearError("email");
@@ -168,6 +167,7 @@ export default function SignInForm() {
               autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
+              required
               onChange={(event) => {
                 setPassword(event.target.value);
                 clearError("password");
